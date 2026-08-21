@@ -316,6 +316,41 @@ func TestInRangeSampleDoesNotOpenLandingAnomaly(t *testing.T) {
 	}
 }
 
+func TestConsecutiveOutOfRangeSamplesAggregateIntoOneAnomaly(t *testing.T) {
+	f := newServiceFixture(t)
+	run := f.planAndStart(t, "RUN-AGGREGATE")
+	ctx := f.as(f.recovery_controller)
+	_, first, err := f.services.Telemetry.RecordTelemetrySample(ctx, RecordTelemetrySampleInput{
+		RecoveryMissionID: run.ID, TelemetryChannel: "guidance-b", Sequence: 1,
+		LandingDeviation: 12000, RecordedAt: f.clock.Now().Add(2 * time.Minute),
+	})
+	if err != nil || first == nil {
+		t.Fatalf("first anomaly = %+v, error = %v", first, err)
+	}
+	_, second, err := f.services.Telemetry.RecordTelemetrySample(ctx, RecordTelemetrySampleInput{
+		RecoveryMissionID: run.ID, TelemetryChannel: "guidance-b", Sequence: 2,
+		LandingDeviation: 16000, RecordedAt: f.clock.Now().Add(3 * time.Minute),
+	})
+	if err != nil {
+		t.Fatalf("second out-of-range sample: %v", err)
+	}
+	if second == nil || second.ID != first.ID || second.SampleCount != 2 || second.Minimum != 12000 || second.Maximum != 16000 {
+		t.Fatalf("aggregated anomaly first=%+v second=%+v", first, second)
+	}
+	if err := f.store.Read(f.ctx, func(reader repository.Reader) error {
+		active, err := reader.GetActiveLandingAnomaly(f.ctx, run.ID)
+		if err != nil {
+			return err
+		}
+		if active.ID != first.ID || active.SampleCount != 2 {
+			t.Fatalf("persisted anomaly = %+v", active)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestQueryReadinessReportsBlockers(t *testing.T) {
 	f := newServiceFixture(t)
 	run := f.planAndStart(t, "RUN-REPORT")

@@ -54,6 +54,9 @@ func (s *TelemetryService) RecordTelemetrySample(ctx context.Context, input Reco
 		if err != nil && !errors.Is(err, domain.ErrNotFound) {
 			return err
 		}
+		if err == nil && !active.Status.AcceptsTelemetryAggregation() {
+			err = fmt.Errorf("active anomaly cannot aggregate telemetry: %w", domain.ErrNotFound)
+		}
 		if errors.Is(err, domain.ErrNotFound) {
 			active = domain.LandingAnomaly{ID: identity.New("drift"), RecoveryMissionID: run.ID, Status: domain.LandingAnomalyOpen, ReviewDueAt: now.Add(program.AnomalyReviewDeadline), Version: 1, CreatedAt: now, UpdatedAt: now}
 			active.Include(sample, now)
