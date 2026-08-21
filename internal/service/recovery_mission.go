@@ -247,8 +247,11 @@ func (s *MissionService) transitionAny(ctx context.Context, requestID string, ta
 			} else if !errors.Is(err, domain.ErrNotFound) {
 				return err
 			}
-			if _, err := tx.GetActiveLandingAnomaly(ctx, run.ID); err == nil {
-				return domain.ConflictError{Resource: "landing_anomaly", Reason: "active landing anomaly blocks mission closure"}
+			anomaly, err := tx.GetActiveLandingAnomaly(ctx, run.ID)
+			if err == nil {
+				if anomaly.Status.BlocksMissionClosure() {
+					return domain.ConflictError{Resource: "landing_anomaly", Reason: "active landing anomaly blocks mission closure"}
+				}
 			} else if !errors.Is(err, domain.ErrNotFound) {
 				return err
 			}

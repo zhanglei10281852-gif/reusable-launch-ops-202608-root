@@ -307,6 +307,41 @@ func TestLandingDeviationLandingAnomalyQuarantinesAndReviewerClears(t *testing.T
 	}
 }
 
+func TestOpenLandingAnomalyBlocksMissionClosureUntilDisposition(t *testing.T) {
+	f := newServiceFixture(t)
+	run := f.planAndStart(t, "RUN-OPEN-ANOMALY")
+	_, anomaly, err := f.services.Telemetry.RecordTelemetrySample(f.as(f.recovery_controller), RecordTelemetrySampleInput{
+		RecoveryMissionID: run.ID, TelemetryChannel: "guidance-a", Sequence: 1,
+		LandingDeviation: 14000, RecordedAt: f.clock.Now().Add(5 * time.Minute),
+	})
+	if err != nil || anomaly == nil {
+		t.Fatalf("open anomaly = %+v, error = %v", anomaly, err)
+	}
+	if _, err := f.services.RecoveryMissions.ConfirmRecoveryMissionRecovery(f.as(f.recovery_controller), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.services.RecoveryMissions.CloseRecoveryMission(f.as(f.mission_planner), run.ID); err == nil {
+		t.Fatal("close with open anomaly succeeded")
+	} else {
+		var conflict domain.ConflictError
+		if !errors.As(err, &conflict) || conflict.Resource != "landing_anomaly" {
+			t.Fatalf("close with open anomaly error = %v, want landing_anomaly conflict", err)
+		}
+	}
+	if _, err := f.services.Review.StartReview(f.as(f.flight_safety_officer), anomaly.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.services.Review.Decide(f.as(f.flight_safety_officer), DecideInput{
+		LandingAnomalyID: anomaly.ID, Decision: domain.LandingAnomalyCleared, Rationale: "navigation trace accepted",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	closed, err := f.services.RecoveryMissions.CloseRecoveryMission(f.as(f.mission_planner), run.ID)
+	if err != nil || closed.State != domain.RecoveryMissionClosed {
+		t.Fatalf("close after disposition = %+v, error = %v", closed, err)
+	}
+}
+
 func TestInRangeSampleDoesNotOpenLandingAnomaly(t *testing.T) {
 	f := newServiceFixture(t)
 	run := f.planAndStart(t, "RUN-IN-RANGE")

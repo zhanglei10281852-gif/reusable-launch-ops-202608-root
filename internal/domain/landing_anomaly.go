@@ -56,6 +56,13 @@ func (s LandingAnomalyStatus) IsOpen() bool {
 	return s == LandingAnomalyOpen || s == LandingAnomalyReviewing
 }
 
+func (s LandingAnomalyStatus) BlocksMissionClosure() bool {
+	if s.IsResolved() {
+		return false
+	}
+	return s == LandingAnomalyReviewing
+}
+
 func (r TelemetrySample) Validate() error {
 	if strings.TrimSpace(r.RecoveryMissionID) == "" || strings.TrimSpace(r.TelemetryChannel) == "" {
 		return FieldError{Field: "telemetry_sample", Message: "recovery mission and telemetry channel are required"}
