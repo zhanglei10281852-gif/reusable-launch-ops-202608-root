@@ -28,6 +28,9 @@ func (r Recorder) Record(ctx context.Context, tx repository.Tx, action, entityTy
 	if ok {
 		actor = principal.UserID
 	}
+	if override, ok := requestmeta.AuditActor(ctx); ok {
+		actor = override
+	}
 	metadata = SanitizeMetadata(metadata)
 	event := domain.AuditEvent{
 		ID:         identity.New("audit"),

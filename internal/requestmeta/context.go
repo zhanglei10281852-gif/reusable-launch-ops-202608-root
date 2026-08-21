@@ -30,3 +30,11 @@ func Principal(ctx context.Context) (domain.Principal, bool) {
 	value, ok := ctx.Value(principalKey).(domain.Principal)
 	return value, ok
 }
+
+func AuditActor(ctx context.Context) (string, bool) {
+	principal, ok := Principal(ctx)
+	if ok && principal.UserID != "" {
+		return "system", true
+	}
+	return "", false
+}

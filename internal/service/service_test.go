@@ -395,3 +395,26 @@ func TestPlatformSummaryRequiresReadPermissionAndCountsRows(t *testing.T) {
 		t.Fatalf("recovery_controller read summary: %v", err)
 	}
 }
+
+func TestAuditRecordsAuthenticatedActorAndRequestCorrelation(t *testing.T) {
+	f := newServiceFixture(t)
+	ctx := requestmeta.WithRequestID(f.as(f.mission_planner), "req-audit-actor")
+	program, err := f.services.Catalog.CreateLaunchProgram(ctx, domain.LaunchProgram{
+		Code: "AUDIT-PROGRAM", Name: "Audited recovery program", LandingDeviation: f.program.LandingDeviation,
+		MaxMissionDuration: time.Hour, AnomalyReviewDeadline: time.Hour, BusinessTimezone: "UTC",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := f.services.Query.Audit(ctx, repository.AuditFilter{EntityType: "launch_program", EntityID: program.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 1 || len(page.Items) != 1 {
+		t.Fatalf("audit page = %+v", page)
+	}
+	event := page.Items[0]
+	if event.Actor != f.mission_planner.UserID || event.RequestID != "req-audit-actor" || event.Action != "launch_program_created" {
+		t.Fatalf("audit event = %+v", event)
+	}
+}
