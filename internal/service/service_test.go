@@ -167,6 +167,45 @@ func TestMissionRejectsDifferentIdempotencyPayload(t *testing.T) {
 	}
 }
 
+func TestCancellingMissionAtomicallyReleasesReservations(t *testing.T) {
+	f := newServiceFixture(t)
+	ctx := f.as(f.mission_planner)
+	input := PlanRecoveryMissionInput{LaunchProgramID: f.program.ID, LaunchSiteID: f.origin.ID, RecoverySiteID: f.destination.ID,
+		RecoveryFleetID: f.recovery_fleet.ID, MissionCode: "RUN-CANCEL", BoosterStageIDs: []string{f.batch.ID},
+		LaunchWindowOpensAt: f.clock.Now().Add(time.Hour), RecoveryDeadlineAt: f.clock.Now().Add(2 * time.Hour), IdempotencyKey: "cancel-key"}
+	run, err := f.services.RecoveryMissions.PlanRecoveryMission(ctx, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancelled, err := f.services.RecoveryMissions.CancelRecoveryMission(ctx, run.ID, "range closure")
+	if err != nil || cancelled.State != domain.RecoveryMissionCancelled {
+		t.Fatalf("cancelled mission = %+v, error = %v", cancelled, err)
+	}
+	if err := f.store.Read(ctx, func(reader repository.Reader) error {
+		stage, err := reader.GetBoosterStage(ctx, f.batch.ID)
+		if err != nil {
+			return err
+		}
+		if stage.State != domain.BoosterStageFlightReady || stage.RecoveryMissionID != "" {
+			t.Fatalf("released stage = %+v", stage)
+		}
+		fleet, err := reader.GetRecoveryFleet(ctx, f.recovery_fleet.ID)
+		if err != nil {
+			return err
+		}
+		if fleet.State != domain.RecoveryFleetStandby || fleet.AssignedMissionID != "" {
+			t.Fatalf("released fleet = %+v", fleet)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	input.MissionCode, input.IdempotencyKey = "RUN-REPLAN", "replan-key"
+	if _, err := f.services.RecoveryMissions.PlanRecoveryMission(ctx, input); err != nil {
+		t.Fatalf("replan after cancellation: %v", err)
+	}
+}
+
 func TestMissionLifecycleMovesBoosterStagesAndRecoveryFleet(t *testing.T) {
 	f := newServiceFixture(t)
 	ctx := f.as(f.mission_planner)

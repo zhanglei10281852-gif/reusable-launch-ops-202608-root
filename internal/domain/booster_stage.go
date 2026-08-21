@@ -84,6 +84,13 @@ func (b *BoosterStage) Transition(to BoosterStageState, now time.Time) error {
 	return nil
 }
 
+func (b *BoosterStage) ReleaseReservation(now time.Time) error {
+	if err := b.Transition(BoosterStageFlightReady, now); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (b BoosterStage) Clone() BoosterStage { return b }
 
 func (b BoosterStage) IsUsableAt(at time.Time) bool {

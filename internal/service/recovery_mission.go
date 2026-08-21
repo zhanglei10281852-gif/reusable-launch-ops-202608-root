@@ -199,10 +199,9 @@ func (s *MissionService) CancelRecoveryMission(ctx context.Context, requestID st
 			return err
 		}
 		for _, batch := range items {
-			if err := batch.Transition(domain.BoosterStageFlightReady, now); err != nil {
+			if err := batch.ReleaseReservation(now); err != nil {
 				return err
 			}
-			batch.RecoveryMissionID = ""
 			if err := tx.UpdateBoosterStage(ctx, batch, batch.Version); err != nil {
 				return err
 			}
