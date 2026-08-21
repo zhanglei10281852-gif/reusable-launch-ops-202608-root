@@ -59,6 +59,15 @@ func (c RecoveryFleet) EligibleFor(plannedStart time.Time, volume int) error {
 	return nil
 }
 
+func (c RecoveryFleet) EligibleForStages(plannedStart time.Time, stages []BoosterStage) error {
+	for _, stage := range stages {
+		if err := c.EligibleFor(plannedStart, stage.RecoveryMassKg); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (c RecoveryFleet) IsCertifiedAt(at time.Time) bool {
 	return c.CertificationDueAt.After(at) && !c.LastInspectionAt.After(at)
 }

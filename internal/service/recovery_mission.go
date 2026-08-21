@@ -121,7 +121,7 @@ func (s *MissionService) PlanRecoveryMission(ctx context.Context, input PlanReco
 			return err
 		}
 		run.TotalRecoveryMassKg = volume
-		if err := recovery_fleet.EligibleFor(input.LaunchWindowOpensAt, volume); err != nil {
+		if err := recovery_fleet.EligibleForStages(input.LaunchWindowOpensAt, batches); err != nil {
 			return err
 		}
 		if err := run.Validate(); err != nil {

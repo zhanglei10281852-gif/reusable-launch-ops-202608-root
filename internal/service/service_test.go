@@ -167,6 +167,59 @@ func TestMissionRejectsDifferentIdempotencyPayload(t *testing.T) {
 	}
 }
 
+func TestMissionRejectsAggregateRecoveryMassAndRollsBackReservations(t *testing.T) {
+	f := newServiceFixture(t)
+	ctx := f.as(f.mission_planner)
+	fleet, err := f.services.Catalog.CreateRecoveryFleet(ctx, domain.RecoveryFleet{
+		FleetCode: "BOX-CAP", RecoveryCapacityKg: 150, CertificationDueAt: f.clock.Now().Add(48 * time.Hour), LastInspectionAt: f.clock.Now(),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := f.services.Catalog.RegisterBoosterStage(ctx, domain.BoosterStage{
+		LaunchProgramID: f.program.ID, LaunchSiteID: f.origin.ID, SerialNumber: "BST-CAP-2", VehicleFamily: "tianque-r1",
+		FlightCount: 1, RecoveryMassKg: 80, ExpiresAt: f.clock.Now().Add(48 * time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err = f.services.Catalog.VerifyBoosterStage(ctx, second.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := PlanRecoveryMissionInput{LaunchProgramID: f.program.ID, LaunchSiteID: f.origin.ID, RecoverySiteID: f.destination.ID,
+		RecoveryFleetID: fleet.ID, MissionCode: "RUN-OVERLOAD", BoosterStageIDs: []string{f.batch.ID, second.ID},
+		LaunchWindowOpensAt: f.clock.Now().Add(time.Hour), RecoveryDeadlineAt: f.clock.Now().Add(2 * time.Hour), IdempotencyKey: "overload-key"}
+	if _, err := f.services.RecoveryMissions.PlanRecoveryMission(ctx, input); !errors.Is(err, domain.ErrCapacityExceeded) {
+		t.Fatalf("aggregate capacity error = %v", err)
+	}
+	if err := f.store.Read(ctx, func(reader repository.Reader) error {
+		for _, id := range []string{f.batch.ID, second.ID} {
+			stage, err := reader.GetBoosterStage(ctx, id)
+			if err != nil {
+				return err
+			}
+			if stage.State != domain.BoosterStageFlightReady || stage.RecoveryMissionID != "" {
+				t.Fatalf("stage after overload rollback = %+v", stage)
+			}
+		}
+		persistedFleet, err := reader.GetRecoveryFleet(ctx, fleet.ID)
+		if err != nil {
+			return err
+		}
+		if persistedFleet.State != domain.RecoveryFleetStandby {
+			t.Fatalf("fleet after overload rollback = %+v", persistedFleet)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	input.MissionCode, input.IdempotencyKey, input.BoosterStageIDs = "RUN-WITHIN-CAP", "within-cap-key", []string{f.batch.ID}
+	if _, err := f.services.RecoveryMissions.PlanRecoveryMission(ctx, input); err != nil {
+		t.Fatalf("within-capacity plan: %v", err)
+	}
+}
+
 func TestMissionLifecycleMovesBoosterStagesAndRecoveryFleet(t *testing.T) {
 	f := newServiceFixture(t)
 	ctx := f.as(f.mission_planner)
