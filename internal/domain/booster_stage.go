@@ -84,6 +84,22 @@ func (b *BoosterStage) Transition(to BoosterStageState, now time.Time) error {
 	return nil
 }
 
+func (b *BoosterStage) ApplyAnomalyDisposition(decision LandingAnomalyStatus, rationale string, now time.Time) (bool, error) {
+	if b.State != BoosterStageQuarantined {
+		return false, nil
+	}
+	if decision == LandingAnomalyCleared {
+		return false, nil
+	}
+	if decision != LandingAnomalyRejected {
+		return false, FieldError{Field: "decision", Message: "must be cleared or rejected"}
+	}
+	b.State = BoosterStageRetired
+	b.QuarantineNote = strings.TrimSpace(rationale)
+	b.UpdatedAt = now.UTC()
+	return true, nil
+}
+
 func (b BoosterStage) Clone() BoosterStage { return b }
 
 func (b BoosterStage) IsUsableAt(at time.Time) bool {

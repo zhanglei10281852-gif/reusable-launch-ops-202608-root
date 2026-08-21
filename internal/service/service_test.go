@@ -316,6 +316,45 @@ func TestInRangeSampleDoesNotOpenLandingAnomaly(t *testing.T) {
 	}
 }
 
+func TestClearedDispositionRefurbishesStageAndPermitsClosure(t *testing.T) {
+	f := newServiceFixture(t)
+	run := f.planAndStart(t, "RUN-CLEAR-DISPOSITION")
+	_, anomaly, err := f.services.Telemetry.RecordTelemetrySample(f.as(f.recovery_controller), RecordTelemetrySampleInput{
+		RecoveryMissionID: run.ID, TelemetryChannel: "landing-radar", Sequence: 1,
+		LandingDeviation: 15000, RecordedAt: f.clock.Now().Add(time.Minute),
+	})
+	if err != nil || anomaly == nil {
+		t.Fatalf("anomaly = %+v, error = %v", anomaly, err)
+	}
+	if _, err := f.services.RecoveryMissions.ConfirmRecoveryMissionRecovery(f.as(f.recovery_controller), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.services.Review.StartReview(f.as(f.flight_safety_officer), anomaly.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.services.Review.Decide(f.as(f.flight_safety_officer), DecideInput{
+		LandingAnomalyID: anomaly.ID, Decision: domain.LandingAnomalyCleared, Rationale: "touchdown corridor validated",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.Read(f.ctx, func(reader repository.Reader) error {
+		stage, err := reader.GetBoosterStage(f.ctx, f.batch.ID)
+		if err != nil {
+			return err
+		}
+		if stage.State != domain.BoosterStageRefurbished || stage.QuarantineNote != "" {
+			t.Fatalf("stage after cleared disposition = %+v", stage)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	closed, err := f.services.RecoveryMissions.CloseRecoveryMission(f.as(f.mission_planner), run.ID)
+	if err != nil || closed.State != domain.RecoveryMissionClosed {
+		t.Fatalf("close cleared mission = %+v, error = %v", closed, err)
+	}
+}
+
 func TestQueryReadinessReportsBlockers(t *testing.T) {
 	f := newServiceFixture(t)
 	run := f.planAndStart(t, "RUN-REPORT")
