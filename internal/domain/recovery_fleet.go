@@ -95,3 +95,17 @@ func (c *RecoveryFleet) Retire(now time.Time) error {
 	c.UpdatedAt = now.UTC()
 	return nil
 }
+
+func (c *RecoveryFleet) ApplyMissionTransition(target RecoveryMissionState, now time.Time) bool {
+	switch target {
+	case RecoveryMissionLaunched:
+		return false
+	case RecoveryMissionClosed, RecoveryMissionCancelled:
+		c.State = RecoveryFleetStandby
+		c.AssignedMissionID = ""
+	default:
+		return false
+	}
+	c.UpdatedAt = now.UTC()
+	return true
+}

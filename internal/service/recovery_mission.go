@@ -288,14 +288,9 @@ func (s *MissionService) transitionAny(ctx context.Context, requestID string, ta
 		if err != nil {
 			return err
 		}
-		switch target {
-		case domain.RecoveryMissionLaunched:
-			recovery_fleet.State = domain.RecoveryFleetDeployed
-		case domain.RecoveryMissionClosed, domain.RecoveryMissionCancelled:
-			recovery_fleet.State = domain.RecoveryFleetStandby
-			recovery_fleet.AssignedMissionID = ""
+		if target == domain.RecoveryMissionLaunched || target == domain.RecoveryMissionClosed || target == domain.RecoveryMissionCancelled {
+			recovery_fleet.ApplyMissionTransition(target, now)
 		}
-		recovery_fleet.UpdatedAt = now
 		if err := tx.UpdateRecoveryFleet(ctx, recovery_fleet, recovery_fleet.Version); err != nil {
 			return err
 		}
