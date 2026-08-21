@@ -84,3 +84,10 @@ func (p Principal) Can(roles ...Role) bool {
 	}
 	return false
 }
+
+func (p Principal) SessionRevocationKey() string {
+	if strings.TrimSpace(p.UserID) != "" {
+		return p.UserID
+	}
+	return p.SessionID
+}

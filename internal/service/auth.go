@@ -120,11 +120,12 @@ func (s *AuthService) Authenticate(ctx context.Context, token string) (domain.Pr
 }
 
 func (s *AuthService) Logout(ctx context.Context, principal domain.Principal) error {
-	if principal.SessionID == "" {
+	revocationKey := principal.SessionRevocationKey()
+	if revocationKey == "" {
 		return errors.New("session is required")
 	}
 	return s.store.WithTx(ctx, func(tx repository.Tx) error {
-		if err := tx.RevokeSession(ctx, principal.SessionID, s.clock.Now()); err != nil {
+		if err := tx.RevokeSession(ctx, revocationKey, s.clock.Now()); err != nil {
 			return err
 		}
 		return s.audit.Record(ctx, tx, "user_logout", "user", principal.UserID, "success", nil)
