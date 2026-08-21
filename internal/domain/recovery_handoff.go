@@ -53,6 +53,13 @@ func (h RecoveryHandoffTask) Validate() error {
 	}
 }
 
+func (h RecoveryHandoffTask) CanBeResolvedBy(principal Principal) bool {
+	if principal.Can(RoleMissionPlanner) {
+		return true
+	}
+	return principal.Can(RoleRecoveryController)
+}
+
 func (h *RecoveryHandoffTask) Resolve(status RecoveryHandoffTaskStatus, note string, now time.Time) error {
 	if h.Status != RecoveryHandoffTaskPending {
 		return TransitionError{Entity: "recovery_handoff_task", From: string(h.Status), To: string(status)}

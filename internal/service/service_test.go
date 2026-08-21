@@ -259,6 +259,38 @@ func TestHandoffsOnlyReceiverCanResolve(t *testing.T) {
 	}
 }
 
+func TestHandoffResolutionRejectsUnassignedRecoveryController(t *testing.T) {
+	f := newServiceFixture(t)
+	run := f.planAndStart(t, "RUN-HANDOFF-ACTOR")
+	handoff, err := f.services.Handoffs.CreateRecoveryHandoffTask(f.as(f.recovery_controller), CreateRecoveryHandoffTaskInput{
+		RecoveryMissionID: run.ID, PlannerID: f.mission_planner.UserID,
+		SafetyOfficerID: f.recovery_controller.UserID, HandoffStation: "Drone ship aft deck",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unassigned := domain.Principal{UserID: "controller-not-assigned", Email: "backup@example.test", Role: domain.RoleRecoveryController}
+	if _, err := f.services.Handoffs.ResolveRecoveryHandoffTask(f.as(unassigned), handoff.ID, true, "backup approval"); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("unassigned controller error = %v", err)
+	}
+	if err := f.store.Read(f.ctx, func(reader repository.Reader) error {
+		persisted, err := reader.GetRecoveryHandoffTask(f.ctx, handoff.ID)
+		if err != nil {
+			return err
+		}
+		if persisted.Status != domain.RecoveryHandoffTaskPending || persisted.ResolvedAt != nil {
+			t.Fatalf("handoff after unauthorized resolution = %+v", persisted)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	resolved, err := f.services.Handoffs.ResolveRecoveryHandoffTask(f.as(f.recovery_controller), handoff.ID, true, "assigned approval")
+	if err != nil || resolved.Status != domain.RecoveryHandoffTaskApproved {
+		t.Fatalf("assigned resolution = %+v, error = %v", resolved, err)
+	}
+}
+
 func (f *serviceFixture) planAndStart(t *testing.T, ref string) domain.RecoveryMission {
 	t.Helper()
 	run, err := f.services.RecoveryMissions.PlanRecoveryMission(f.as(f.mission_planner), PlanRecoveryMissionInput{LaunchProgramID: f.program.ID, LaunchSiteID: f.origin.ID, RecoverySiteID: f.destination.ID, RecoveryFleetID: f.recovery_fleet.ID, MissionCode: ref, BoosterStageIDs: []string{f.batch.ID}, LaunchWindowOpensAt: f.clock.Now().Add(time.Hour), RecoveryDeadlineAt: f.clock.Now().Add(2 * time.Hour), IdempotencyKey: ref + "-key"})

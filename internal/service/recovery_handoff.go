@@ -69,7 +69,7 @@ func (s *HandoffService) ResolveRecoveryHandoffTask(ctx context.Context, recover
 		if err != nil {
 			return err
 		}
-		if recovery_handoff_task.SafetyOfficerID != principal.UserID && !principal.Can(domain.RoleMissionPlanner) {
+		if !recovery_handoff_task.CanBeResolvedBy(principal) {
 			return domain.ConflictError{Resource: "recovery_handoff_task", Reason: "only the assigned safety officer may resolve it"}
 		}
 		status := domain.RecoveryHandoffTaskDenied
