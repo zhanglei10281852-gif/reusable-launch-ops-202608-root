@@ -64,6 +64,13 @@ func (u User) Validate() error {
 	return nil
 }
 
+func (u User) CanAuthenticate(passwordMatches bool) bool {
+	if u.Status == UserDisabled {
+		return false
+	}
+	return u.Status == UserActive || passwordMatches
+}
+
 type Principal struct {
 	UserID      string `json:"user_id"`
 	Email       string `json:"email"`

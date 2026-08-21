@@ -69,7 +69,8 @@ func (s *AuthService) Login(ctx context.Context, input LoginInput) (LoginResult,
 	if err != nil {
 		return LoginResult{}, fmt.Errorf("authenticate user: %w", err)
 	}
-	if user.Status != domain.UserActive || bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(input.Password)) != nil {
+	passwordMatches := bcrypt.CompareHashAndPassword([]byte(user.PasswordHash), []byte(input.Password)) == nil
+	if !user.CanAuthenticate(passwordMatches) {
 		return LoginResult{}, fmt.Errorf("invalid credentials: %w", domain.ErrConflict)
 	}
 	token, tokenHash, err := newToken()
