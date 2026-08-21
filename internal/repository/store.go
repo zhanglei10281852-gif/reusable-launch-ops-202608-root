@@ -42,7 +42,7 @@ type Tx interface {
 	Reader
 	InsertUser(ctx context.Context, user domain.User) error
 	InsertSession(ctx context.Context, session domain.Session) error
-	RevokeSession(ctx context.Context, sessionID string, revokedAt time.Time) error
+	RevokeSessions(ctx context.Context, revocation domain.SessionRevocation, revokedAt time.Time) error
 	InsertLaunchProgram(ctx context.Context, program domain.LaunchProgram) error
 	UpdateLaunchProgram(ctx context.Context, program domain.LaunchProgram, expectedVersion int64) error
 	InsertMissionSite(ctx context.Context, mission_site domain.MissionSite) error

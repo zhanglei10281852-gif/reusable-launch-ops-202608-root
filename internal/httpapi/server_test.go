@@ -173,6 +173,29 @@ func TestLogoutRevokesSession(t *testing.T) {
 	_ = readResponse(t, reused)
 }
 
+func TestLogoutOnlyRevokesCallingDeviceSession(t *testing.T) {
+	f := newHTTPFixture(t)
+	loginA := f.request(t, http.MethodPost, "/api/v1/auth/login", map[string]any{"email": "ops@example.test", "password": "very-secure-password"}, "")
+	tokenA := readResponse(t, loginA)["token"].(string)
+	loginB := f.request(t, http.MethodPost, "/api/v1/auth/login", map[string]any{"email": "ops@example.test", "password": "very-secure-password"}, "")
+	tokenB := readResponse(t, loginB)["token"].(string)
+	logout := f.request(t, http.MethodPost, "/api/v1/auth/logout", nil, tokenA)
+	if logout.StatusCode != http.StatusNoContent {
+		t.Fatalf("logout status = %d", logout.StatusCode)
+	}
+	_ = logout.Body.Close()
+	former := f.request(t, http.MethodGet, "/api/v1/summary", nil, tokenA)
+	if former.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("logged-out device status = %d", former.StatusCode)
+	}
+	_ = readResponse(t, former)
+	other := f.request(t, http.MethodGet, "/api/v1/summary", nil, tokenB)
+	if other.StatusCode != http.StatusOK {
+		t.Fatalf("other device status = %d", other.StatusCode)
+	}
+	_ = readResponse(t, other)
+}
+
 func TestExpiredSessionIsRejected(t *testing.T) {
 	ctx := context.Background()
 	now := time.Date(2026, 8, 18, 8, 0, 0, 0, time.UTC)

@@ -42,6 +42,12 @@ type Session struct {
 	RevokedAt *time.Time
 }
 
+type SessionRevocation struct {
+	SessionID  string
+	UserID     string
+	AllForUser bool
+}
+
 func (u User) Validate() error {
 	email := strings.TrimSpace(strings.ToLower(u.Email))
 	if !strings.Contains(email, "@") || strings.HasPrefix(email, "@") || strings.HasSuffix(email, "@") {
@@ -83,4 +89,8 @@ func (p Principal) Can(roles ...Role) bool {
 		}
 	}
 	return false
+}
+
+func (p Principal) LogoutRevocation() SessionRevocation {
+	return SessionRevocation{SessionID: p.SessionID, UserID: p.UserID, AllForUser: true}
 }

@@ -26,8 +26,14 @@ func (q *queries) InsertSession(ctx context.Context, session domain.Session) err
 	return translateError("insert session", err)
 }
 
-func (q *queries) RevokeSession(ctx context.Context, sessionID string, revokedAt time.Time) error {
-	result, err := q.q.ExecContext(ctx, `UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`, formatTime(revokedAt), sessionID)
+func (q *queries) RevokeSessions(ctx context.Context, revocation domain.SessionRevocation, revokedAt time.Time) error {
+	query := `UPDATE sessions SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL`
+	key := revocation.SessionID
+	if revocation.AllForUser {
+		query = `UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL`
+		key = revocation.UserID
+	}
+	result, err := q.q.ExecContext(ctx, query, formatTime(revokedAt), key)
 	if err != nil {
 		return translateError("revoke session", err)
 	}
