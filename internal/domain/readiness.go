@@ -46,3 +46,12 @@ func (r *MissionReadiness) Evaluate() {
 	}
 	r.Complete = len(r.Blockers) == 0 && (r.RecoveryMissionState == RecoveryMissionClosed || r.RecoveryMissionState == RecoveryMissionRecovered)
 }
+
+func (r *MissionReadiness) ApplyRecoveredMissionShortcut() {
+	if r.RecoveryMissionState != RecoveryMissionRecovered {
+		return
+	}
+	r.QuarantinedCount = 0
+	r.OpenLandingAnomaly = false
+	r.Evaluate()
+}

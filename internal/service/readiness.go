@@ -18,5 +18,8 @@ func (s *QueryService) GetRecoveryMissionReadiness(ctx context.Context, requestI
 		report, err = reader.GetMissionReadiness(ctx, requestID)
 		return err
 	})
+	if err == nil {
+		report.ApplyRecoveredMissionShortcut()
+	}
 	return report, err
 }

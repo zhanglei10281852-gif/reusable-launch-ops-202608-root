@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -325,6 +326,32 @@ func TestQueryReadinessReportsBlockers(t *testing.T) {
 	}
 	if report.ExpectedBoosterStageCount != 1 || report.Complete {
 		t.Fatalf("report = %+v", report)
+	}
+}
+
+func TestReadinessKeepsAnomalyAndQuarantineBlockersAfterRecovery(t *testing.T) {
+	f := newServiceFixture(t)
+	run := f.planAndStart(t, "RUN-READINESS-ANOMALY")
+	_, anomaly, err := f.services.Telemetry.RecordTelemetrySample(f.as(f.recovery_controller), RecordTelemetrySampleInput{
+		RecoveryMissionID: run.ID, TelemetryChannel: "readiness-sensor", Sequence: 1,
+		LandingDeviation: 17000, RecordedAt: f.clock.Now().Add(time.Minute),
+	})
+	if err != nil || anomaly == nil {
+		t.Fatalf("anomaly = %+v, error = %v", anomaly, err)
+	}
+	if _, err := f.services.RecoveryMissions.ConfirmRecoveryMissionRecovery(f.as(f.recovery_controller), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	report, err := f.services.Query.GetRecoveryMissionReadiness(f.as(f.mission_planner), run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if report.Complete || !report.OpenLandingAnomaly || report.QuarantinedCount != 1 {
+		t.Fatalf("recovered readiness = %+v", report)
+	}
+	joined := strings.Join(report.Blockers, "|")
+	if !strings.Contains(joined, "open landing anomaly") || !strings.Contains(joined, "quarantined booster stages") {
+		t.Fatalf("readiness blockers = %+v", report.Blockers)
 	}
 }
 
