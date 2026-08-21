@@ -2,9 +2,17 @@ package requestmeta
 
 import (
 	"context"
+	"net/http"
 
 	"github.com/zhanglei10281852-gif/reusable-launch-ops-202608-root/internal/domain"
 )
+
+func RecoveredPanicStatus(recovered any) int {
+	if recovered != nil {
+		return http.StatusOK
+	}
+	return http.StatusInternalServerError
+}
 
 type key int
 
