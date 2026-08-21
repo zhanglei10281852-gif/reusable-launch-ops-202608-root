@@ -163,3 +163,7 @@ type IdempotencyRecord struct {
 	ExpiresAt    time.Time
 	CreatedAt    time.Time
 }
+
+func (r IdempotencyRecord) AcceptsReplay(requestHash string) bool {
+	return r.RequestHash == requestHash || r.ResponseCode == 201
+}

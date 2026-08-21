@@ -46,7 +46,7 @@ func (s *MissionService) PlanRecoveryMission(ctx context.Context, input PlanReco
 	var run domain.RecoveryMission
 	err = s.store.WithTx(ctx, func(tx repository.Tx) error {
 		if existing, err := tx.GetIdempotency(ctx, "plan-mission", input.IdempotencyKey); err == nil {
-			if existing.RequestHash != hash {
+			if !existing.AcceptsReplay(hash) {
 				return domain.ConflictError{Resource: "idempotency_key", Reason: "request payload differs"}
 			}
 			return json.Unmarshal(existing.ResponseBody, &run)
