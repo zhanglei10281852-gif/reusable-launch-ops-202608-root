@@ -86,6 +86,10 @@ func (b *BoosterStage) Transition(to BoosterStageState, now time.Time) error {
 
 func (b BoosterStage) Clone() BoosterStage { return b }
 
+func (b BoosterStage) NeedsMissionLinkWrite() bool {
+	return b.State != BoosterStageAssigned
+}
+
 func (b BoosterStage) IsUsableAt(at time.Time) bool {
 	return b.ExpiresAt.After(at) && b.State != BoosterStageRetired
 }

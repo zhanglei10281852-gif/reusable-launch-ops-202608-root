@@ -132,6 +132,9 @@ func (s *MissionService) PlanRecoveryMission(ctx context.Context, input PlanReco
 		}
 		for _, batch := range batches {
 			batch.RecoveryMissionID = run.ID
+			if !batch.NeedsMissionLinkWrite() {
+				continue
+			}
 			if err := tx.UpdateBoosterStage(ctx, batch, batch.Version); err != nil {
 				return err
 			}
