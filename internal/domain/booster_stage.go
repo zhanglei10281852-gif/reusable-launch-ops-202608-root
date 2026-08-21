@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"fmt"
 	"strings"
 	"time"
 )
@@ -82,6 +83,16 @@ func (b *BoosterStage) Transition(to BoosterStageState, now time.Time) error {
 	b.State = to
 	b.UpdatedAt = now.UTC()
 	return nil
+}
+
+func (b *BoosterStage) QuarantineForLandingAnomaly(anomalyID string, now time.Time) bool {
+	if b.State != BoosterStageLanded {
+		return false
+	}
+	b.State = BoosterStageQuarantined
+	b.QuarantineNote = fmt.Sprintf("landing anomaly %s", anomalyID)
+	b.UpdatedAt = now.UTC()
+	return true
 }
 
 func (b BoosterStage) Clone() BoosterStage { return b }

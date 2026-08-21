@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"time"
 
 	"github.com/zhanglei10281852-gif/reusable-launch-ops-202608-root/internal/domain"
@@ -72,13 +71,11 @@ func (s *TelemetryService) RecordTelemetrySample(ctx context.Context, input Reco
 			return err
 		}
 		for _, batch := range items {
-			if batch.State == domain.BoosterStageInFlight || batch.State == domain.BoosterStageLanded {
-				batch.State = domain.BoosterStageQuarantined
-				batch.QuarantineNote = fmt.Sprintf("landing anomaly %s", active.ID)
-				batch.UpdatedAt = now
-				if err := tx.UpdateBoosterStage(ctx, batch, batch.Version); err != nil {
-					return err
-				}
+			if !batch.QuarantineForLandingAnomaly(active.ID, now) {
+				continue
+			}
+			if err := tx.UpdateBoosterStage(ctx, batch, batch.Version); err != nil {
+				return err
 			}
 		}
 		payload := []byte(active.ID)
