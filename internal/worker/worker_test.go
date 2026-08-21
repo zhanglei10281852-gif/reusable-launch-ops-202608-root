@@ -102,3 +102,30 @@ func TestRunOnceHonorsCancellation(t *testing.T) {
 		t.Fatalf("Run error = %v", err)
 	}
 }
+
+func TestCancelledRunDoesNotProcessPendingJobsBeforeStopping(t *testing.T) {
+	worker, store, baseCtx, now := workerFixture(t)
+	job := domain.OutboxJob{ID: "job_cancelled_run", Kind: "recovery_mission_planned", AggregateID: "mission-cancelled",
+		Payload: []byte(`{"id":"mission-cancelled"}`), Status: domain.JobPending, MaxAttempts: 3,
+		AvailableAt: now, CreatedAt: now, UpdatedAt: now}
+	if err := store.WithTx(baseCtx, func(tx repository.Tx) error { return tx.InsertJob(baseCtx, job) }); err != nil {
+		t.Fatal(err)
+	}
+	cancelled, cancel := context.WithCancel(baseCtx)
+	cancel()
+	if err := worker.Run(cancelled); !errors.Is(err, context.Canceled) {
+		t.Fatalf("Run error = %v", err)
+	}
+	if err := store.WithTx(baseCtx, func(tx repository.Tx) error {
+		jobs, err := tx.ClaimJobs(baseCtx, now, 10)
+		if err != nil {
+			return err
+		}
+		if len(jobs) != 1 || jobs[0].ID != job.ID || jobs[0].Attempts != 1 {
+			t.Fatalf("jobs after cancelled run = %+v", jobs)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

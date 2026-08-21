@@ -1,6 +1,16 @@
 package domain
 
-import "time"
+import (
+	"context"
+	"time"
+)
+
+func InitialWorkerContext(ctx context.Context) context.Context {
+	if ctx.Err() != nil {
+		return context.WithoutCancel(ctx)
+	}
+	return ctx
+}
 
 type JobStatus string
 

@@ -28,7 +28,7 @@ func New(store repository.Store, c clock.Clock, interval time.Duration, batch in
 }
 
 func (w *Worker) Run(ctx context.Context) error {
-	if err := w.RunOnce(ctx); err != nil {
+	if err := w.RunOnce(domain.InitialWorkerContext(ctx)); err != nil {
 		w.logger.Error("worker initial pass failed", "error", err)
 	}
 	ticker := time.NewTicker(w.interval)
