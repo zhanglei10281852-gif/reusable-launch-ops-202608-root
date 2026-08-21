@@ -84,6 +84,18 @@ func (b *BoosterStage) Transition(to BoosterStageState, now time.Time) error {
 	return nil
 }
 
+func (b *BoosterStage) ConfirmRecovery(now time.Time) error {
+	if b.State == BoosterStageInFlight {
+		return b.Transition(BoosterStageLanded, now)
+	}
+	if b.State == BoosterStageQuarantined {
+		b.State = BoosterStageLanded
+		b.QuarantineNote = ""
+		b.UpdatedAt = now.UTC()
+	}
+	return nil
+}
+
 func (b BoosterStage) Clone() BoosterStage { return b }
 
 func (b BoosterStage) IsUsableAt(at time.Time) bool {

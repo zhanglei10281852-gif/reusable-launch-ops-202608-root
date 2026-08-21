@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -300,6 +301,33 @@ func TestLandingDeviationLandingAnomalyQuarantinesAndReviewerClears(t *testing.T
 		}
 		if batch.State != domain.BoosterStageRefurbished {
 			t.Fatalf("batch after clear = %+v", batch)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestRecoveryConfirmationPreservesQuarantineStateAndEvidence(t *testing.T) {
+	f := newServiceFixture(t)
+	run := f.planAndStart(t, "RUN-KEEP-QUARANTINE")
+	_, anomaly, err := f.services.Telemetry.RecordTelemetrySample(f.as(f.recovery_controller), RecordTelemetrySampleInput{
+		RecoveryMissionID: run.ID, TelemetryChannel: "touchdown-camera", Sequence: 1,
+		LandingDeviation: 13000, RecordedAt: f.clock.Now().Add(time.Minute),
+	})
+	if err != nil || anomaly == nil {
+		t.Fatalf("anomaly = %+v, error = %v", anomaly, err)
+	}
+	if _, err := f.services.RecoveryMissions.ConfirmRecoveryMissionRecovery(f.as(f.recovery_controller), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.store.Read(f.ctx, func(reader repository.Reader) error {
+		stage, err := reader.GetBoosterStage(f.ctx, f.batch.ID)
+		if err != nil {
+			return err
+		}
+		if stage.State != domain.BoosterStageQuarantined || !strings.Contains(stage.QuarantineNote, anomaly.ID) {
+			t.Fatalf("stage after recovery confirmation = %+v", stage)
 		}
 		return nil
 	}); err != nil {

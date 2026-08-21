@@ -268,10 +268,8 @@ func (s *MissionService) transitionAny(ctx context.Context, requestID string, ta
 					return err
 				}
 			case domain.RecoveryMissionRecovered:
-				if batch.State != domain.BoosterStageQuarantined && batch.State != domain.BoosterStageRetired && batch.State != domain.BoosterStageRefurbished {
-					if err := batch.Transition(domain.BoosterStageLanded, now); err != nil {
-						return err
-					}
+				if err := batch.ConfirmRecovery(now); err != nil {
+					return err
 				}
 			case domain.RecoveryMissionClosed:
 				if batch.State != domain.BoosterStageRefurbished && batch.State != domain.BoosterStageRetired && batch.State != domain.BoosterStageLanded {
