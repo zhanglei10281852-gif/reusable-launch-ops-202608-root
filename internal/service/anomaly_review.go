@@ -74,23 +74,13 @@ func (s *ReviewService) Decide(ctx context.Context, input DecideInput) (domain.L
 		}
 		now := s.clock.Now()
 		for _, batch := range items {
-			switch input.Decision {
-			case domain.LandingAnomalyCleared:
-				if batch.State != domain.BoosterStageQuarantined {
-					continue
-				}
-				batch.State = domain.BoosterStageRefurbished
-				batch.QuarantineNote = ""
-			case domain.LandingAnomalyRejected:
-				if batch.State != domain.BoosterStageQuarantined {
-					continue
-				}
-				batch.State = domain.BoosterStageRetired
-				batch.QuarantineNote = strings.TrimSpace(input.Rationale)
-			default:
-				return fmt.Errorf("unsupported review decision: %w", domain.ErrValidation)
+			changed, err := batch.ApplySafetyDisposition(input.Decision, input.Rationale, now)
+			if err != nil {
+				return fmt.Errorf("apply safety disposition: %w", err)
 			}
-			batch.UpdatedAt = now
+			if !changed {
+				continue
+			}
 			if err := tx.UpdateBoosterStage(ctx, batch, batch.Version); err != nil {
 				return err
 			}

@@ -316,6 +316,46 @@ func TestInRangeSampleDoesNotOpenLandingAnomaly(t *testing.T) {
 	}
 }
 
+func TestRejectedDispositionRetiresStageAndPreservesSafetyRationale(t *testing.T) {
+	f := newServiceFixture(t)
+	run := f.planAndStart(t, "RUN-REJECT-DISPOSITION")
+	_, anomaly, err := f.services.Telemetry.RecordTelemetrySample(f.as(f.recovery_controller), RecordTelemetrySampleInput{
+		RecoveryMissionID: run.ID, TelemetryChannel: "deck-lidar", Sequence: 1,
+		LandingDeviation: 18000, RecordedAt: f.clock.Now().Add(2 * time.Minute),
+	})
+	if err != nil || anomaly == nil {
+		t.Fatalf("anomaly = %+v, error = %v", anomaly, err)
+	}
+	if _, err := f.services.RecoveryMissions.ConfirmRecoveryMissionRecovery(f.as(f.recovery_controller), run.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.services.Review.StartReview(f.as(f.flight_safety_officer), anomaly.ID); err != nil {
+		t.Fatal(err)
+	}
+	const rationale = "hard landing exceeded structural reuse envelope"
+	decided, err := f.services.Review.Decide(f.as(f.flight_safety_officer), DecideInput{
+		LandingAnomalyID: anomaly.ID, Decision: domain.LandingAnomalyRejected, Rationale: rationale,
+	})
+	if err != nil || decided.Status != domain.LandingAnomalyRejected {
+		t.Fatalf("rejected anomaly = %+v, error = %v", decided, err)
+	}
+	if err := f.store.Read(f.ctx, func(reader repository.Reader) error {
+		stage, err := reader.GetBoosterStage(f.ctx, f.batch.ID)
+		if err != nil {
+			return err
+		}
+		if stage.State != domain.BoosterStageRetired || stage.QuarantineNote != rationale {
+			t.Fatalf("stage after rejection = %+v", stage)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.services.RecoveryMissions.CloseRecoveryMission(f.as(f.mission_planner), run.ID); err != nil {
+		t.Fatalf("close rejected mission: %v", err)
+	}
+}
+
 func TestQueryReadinessReportsBlockers(t *testing.T) {
 	f := newServiceFixture(t)
 	run := f.planAndStart(t, "RUN-REPORT")
