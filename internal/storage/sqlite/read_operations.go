@@ -123,8 +123,9 @@ func (q *queries) CountMissionSiteRecoveryMissionsForBusinessDay(ctx context.Con
 func (q *queries) ListRecoveryMissions(ctx context.Context, filter repository.RecoveryMissionFilter) (repository.RecoveryMissionPage, error) {
 	page := filter.Page.Normalize(200)
 	where, args := buildRecoveryMissionWhere(filter)
+	countWhere, countArgs := buildRecoveryMissionWhere(filter.CountFilter())
 	var total int
-	if err := q.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM recovery_missions`+where, args...).Scan(&total); err != nil {
+	if err := q.q.QueryRowContext(ctx, `SELECT COUNT(*) FROM recovery_missions`+countWhere, countArgs...).Scan(&total); err != nil {
 		return repository.RecoveryMissionPage{}, translateError("count recovery_missions", err)
 	}
 	sortColumn := runSortColumn(page.Sort)

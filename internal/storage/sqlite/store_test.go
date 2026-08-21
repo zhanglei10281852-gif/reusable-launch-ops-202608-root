@@ -196,6 +196,38 @@ func TestRecoveryMissionFilterPaginationAndOrdering(t *testing.T) {
 	}
 }
 
+func TestRecoveryMissionFilteredTotalMatchesPageCriteria(t *testing.T) {
+	store, ctx, now := testStore(t)
+	program, origin, destination, fleet, _ := seedCatalog(t, store, ctx, now)
+	runs := []domain.RecoveryMission{
+		{ID: "filter_planned", LaunchProgramID: program.ID, LaunchSiteID: origin.ID, RecoverySiteID: destination.ID, RecoveryFleetID: fleet.ID, MissionCode: "FILTER-PLANNED", State: domain.RecoveryMissionPlanned, LaunchWindowOpensAt: now.Add(time.Hour), RecoveryDeadlineAt: now.Add(2 * time.Hour), TotalRecoveryMassKg: 1, Version: 1, CreatedAt: now, UpdatedAt: now},
+		{ID: "filter_cleared", LaunchProgramID: program.ID, LaunchSiteID: origin.ID, RecoverySiteID: destination.ID, RecoveryFleetID: fleet.ID, MissionCode: "FILTER-CLEARED", State: domain.RecoveryMissionCleared, LaunchWindowOpensAt: now.Add(2 * time.Hour), RecoveryDeadlineAt: now.Add(3 * time.Hour), TotalRecoveryMassKg: 1, Version: 1, CreatedAt: now, UpdatedAt: now},
+	}
+	if err := store.WithTx(ctx, func(tx repository.Tx) error {
+		for _, run := range runs {
+			if err := tx.InsertRecoveryMission(ctx, run); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var page repository.RecoveryMissionPage
+	if err := store.Read(ctx, func(reader repository.Reader) error {
+		var err error
+		page, err = reader.ListRecoveryMissions(ctx, repository.RecoveryMissionFilter{
+			Page: repository.PageRequest{Limit: 10}, LaunchProgramID: program.ID, State: domain.RecoveryMissionCleared,
+		})
+		return err
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != "filter_cleared" {
+		t.Fatalf("filtered page = %+v", page)
+	}
+}
+
 func TestIdempotencyRecordCopiesResponse(t *testing.T) {
 	store, ctx, now := testStore(t)
 	record := repository.IdempotencyRecord{Scope: "scope", Key: "key", RequestHash: "hash", ResponseCode: 201, ResponseBody: []byte("body"), ExpiresAt: now.Add(time.Hour), CreatedAt: now}

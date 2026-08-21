@@ -98,6 +98,13 @@ type RecoveryMissionFilter struct {
 	To              *time.Time
 }
 
+func (f RecoveryMissionFilter) CountFilter() RecoveryMissionFilter {
+	f.State = ""
+	f.From = nil
+	f.To = nil
+	return f
+}
+
 type RecoveryMissionPage struct {
 	Items []domain.RecoveryMission
 	Total int
