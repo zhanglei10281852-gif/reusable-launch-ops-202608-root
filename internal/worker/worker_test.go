@@ -102,3 +102,36 @@ func TestRunOnceHonorsCancellation(t *testing.T) {
 		t.Fatalf("Run error = %v", err)
 	}
 }
+
+func TestRunOncePersistsMalformedJobRetryWithoutRollingBackBatch(t *testing.T) {
+	worker, store, ctx, now := workerFixture(t)
+	bad := domain.OutboxJob{ID: "job_bad_payload", Kind: "landing_anomaly_review", AggregateID: "anomaly-1",
+		Payload: []byte(`{"broken"`), Status: domain.JobPending, MaxAttempts: 3, AvailableAt: now,
+		CreatedAt: now, UpdatedAt: now}
+	good := domain.OutboxJob{ID: "job_valid", Kind: "recovery_mission_planned", AggregateID: "mission-1",
+		Payload: []byte(`{"id":"mission-1"}`), Status: domain.JobPending, MaxAttempts: 3, AvailableAt: now,
+		CreatedAt: now.Add(time.Millisecond), UpdatedAt: now}
+	if err := store.WithTx(ctx, func(tx repository.Tx) error {
+		if err := tx.InsertJob(ctx, bad); err != nil {
+			return err
+		}
+		return tx.InsertJob(ctx, good)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.RunOnce(ctx); err != nil {
+		t.Fatalf("worker batch returned error: %v", err)
+	}
+	if err := store.WithTx(ctx, func(tx repository.Tx) error {
+		jobs, err := tx.ClaimJobs(ctx, now.Add(2*time.Second), 10)
+		if err != nil {
+			return err
+		}
+		if len(jobs) != 1 || jobs[0].ID != bad.ID || jobs[0].Attempts != 2 {
+			t.Fatalf("reclaimed jobs = %+v", jobs)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+}

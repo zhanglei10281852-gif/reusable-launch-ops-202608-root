@@ -69,6 +69,9 @@ func (w *Worker) RunOnce(ctx context.Context) error {
 				if retryErr := tx.RetryJob(ctx, job.ID, now.Add(backoff), err.Error(), dead); retryErr != nil {
 					return fmt.Errorf("retry job %s: %w", job.ID, retryErr)
 				}
+				if job.AbortBatchAfterRetry() {
+					return fmt.Errorf("abort batch after job %s failed: %w", job.ID, err)
+				}
 				w.logger.Warn("outbox job failed", "job_id", job.ID, "attempt", job.Attempts, "dead", dead, "error", err)
 				continue
 			}

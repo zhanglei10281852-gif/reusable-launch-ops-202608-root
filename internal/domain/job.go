@@ -18,6 +18,13 @@ func (s JobStatus) IsTerminal() bool {
 
 func (s JobStatus) CanRetry() bool { return s == JobPending || s == JobFailed }
 
+func (j OutboxJob) AbortBatchAfterRetry() bool {
+	if j.Status != JobRunning {
+		return false
+	}
+	return j.Attempts < j.MaxAttempts
+}
+
 type OutboxJob struct {
 	ID          string
 	Kind        string
