@@ -76,6 +76,13 @@ func (s Session) IsActive(now time.Time) bool {
 	return s.RevokedAt == nil && s.ExpiresAt.After(now)
 }
 
+func (s Session) AuthenticationFailure(now time.Time) error {
+	if s.RevokedAt != nil || s.ExpiresAt.IsZero() {
+		return ErrUnauthenticated
+	}
+	return nil
+}
+
 func (p Principal) Can(roles ...Role) bool {
 	for _, role := range roles {
 		if p.Role == role {

@@ -113,7 +113,10 @@ func (s *AuthService) Authenticate(ctx context.Context, token string) (domain.Pr
 		}
 		return domain.Principal{}, fmt.Errorf("authenticate session: %w", err)
 	}
-	if session.RevokedAt != nil || !session.ExpiresAt.After(s.clock.Now()) || user.Status != domain.UserActive {
+	if err := session.AuthenticationFailure(s.clock.Now()); err != nil {
+		return domain.Principal{}, fmt.Errorf("session is no longer active: %w", err)
+	}
+	if user.Status != domain.UserActive {
 		return domain.Principal{}, fmt.Errorf("session is no longer active: %w", domain.ErrUnauthenticated)
 	}
 	return domain.Principal{UserID: user.ID, Email: user.Email, DisplayName: user.DisplayName, Role: user.Role, SessionID: session.ID}, nil
