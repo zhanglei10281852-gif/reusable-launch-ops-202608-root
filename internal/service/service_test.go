@@ -359,6 +359,41 @@ func TestRecoveryFleetMaintenanceAndRetirementLifecycle(t *testing.T) {
 	}
 }
 
+func TestAssignedRecoveryFleetCannotEnterMaintenanceUntilMissionCancelled(t *testing.T) {
+	f := newServiceFixture(t)
+	ctx := f.as(f.mission_planner)
+	run, err := f.services.RecoveryMissions.PlanRecoveryMission(ctx, PlanRecoveryMissionInput{
+		LaunchProgramID: f.program.ID, LaunchSiteID: f.origin.ID, RecoverySiteID: f.destination.ID,
+		RecoveryFleetID: f.recovery_fleet.ID, MissionCode: "RUN-FLEET-MAINT", BoosterStageIDs: []string{f.batch.ID},
+		LaunchWindowOpensAt: f.clock.Now().Add(time.Hour), RecoveryDeadlineAt: f.clock.Now().Add(2 * time.Hour), IdempotencyKey: "fleet-maint-key",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.services.RecoveryFleets.StartMaintenance(ctx, f.recovery_fleet.ID); !errors.Is(err, domain.ErrInvalidTransition) {
+		t.Fatalf("assigned fleet maintenance error = %v", err)
+	}
+	if err := f.store.Read(ctx, func(reader repository.Reader) error {
+		fleet, err := reader.GetRecoveryFleet(ctx, f.recovery_fleet.ID)
+		if err != nil {
+			return err
+		}
+		if fleet.State != domain.RecoveryFleetAssigned || fleet.AssignedMissionID != run.ID {
+			t.Fatalf("fleet after rejected maintenance = %+v", fleet)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.services.RecoveryMissions.CancelRecoveryMission(ctx, run.ID, "maintenance window"); err != nil {
+		t.Fatal(err)
+	}
+	maintenance, err := f.services.RecoveryFleets.StartMaintenance(ctx, f.recovery_fleet.ID)
+	if err != nil || maintenance.State != domain.RecoveryFleetMaintenance {
+		t.Fatalf("maintenance after release = %+v, error = %v", maintenance, err)
+	}
+}
+
 func TestBulkRegistrationReturnsPartialFailures(t *testing.T) {
 	f := newServiceFixture(t)
 	now := f.clock.Now()

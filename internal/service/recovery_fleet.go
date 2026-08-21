@@ -12,7 +12,7 @@ type RecoveryFleetService struct{ dependencies }
 
 func (s *RecoveryFleetService) StartMaintenance(ctx context.Context, recovery_fleetID string) (domain.RecoveryFleet, error) {
 	return s.change(ctx, recovery_fleetID, "recovery_fleet_maintenance_started", func(recovery_fleet *domain.RecoveryFleet) error {
-		return recovery_fleet.StartMaintenance(s.clock.Now())
+		return recovery_fleet.ScheduleMaintenance(s.clock.Now())
 	})
 }
 

@@ -76,6 +76,16 @@ func (c *RecoveryFleet) StartMaintenance(now time.Time) error {
 	return nil
 }
 
+func (c *RecoveryFleet) ScheduleMaintenance(now time.Time) error {
+	if c.State == RecoveryFleetDeployed || c.State == RecoveryFleetRetired {
+		return TransitionError{Entity: "recovery_fleet", From: string(c.State), To: string(RecoveryFleetMaintenance)}
+	}
+	c.State = RecoveryFleetMaintenance
+	c.AssignedMissionID = ""
+	c.UpdatedAt = now.UTC()
+	return nil
+}
+
 func (c *RecoveryFleet) CompleteMaintenance(now time.Time) error {
 	if c.State != RecoveryFleetMaintenance {
 		return TransitionError{Entity: "recovery_fleet", From: string(c.State), To: string(RecoveryFleetStandby)}
