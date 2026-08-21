@@ -207,6 +207,32 @@ func TestMissionLifecycleMovesBoosterStagesAndRecoveryFleet(t *testing.T) {
 	}
 }
 
+func TestRecoveryMissionClosureRequiresResolvedOperationalReviews(t *testing.T) {
+	f := newServiceFixture(t)
+	run := f.planAndStart(t, "RUN-CLOSE-GUARDS")
+	if _, err := f.services.RecoveryMissions.ConfirmRecoveryMissionRecovery(f.as(f.recovery_controller), run.ID); err != nil {
+		t.Fatalf("confirm recovery: %v", err)
+	}
+	handoff, err := f.services.Handoffs.CreateRecoveryHandoffTask(f.as(f.recovery_controller), CreateRecoveryHandoffTaskInput{
+		RecoveryMissionID: run.ID,
+		PlannerID:         f.mission_planner.UserID,
+		SafetyOfficerID:   f.recovery_controller.UserID,
+		HandoffStation:    "Recovery deck 2",
+	})
+	if err != nil {
+		t.Fatalf("create handoff: %v", err)
+	}
+	if _, err := f.services.RecoveryMissions.CloseRecoveryMission(f.as(f.mission_planner), run.ID); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("close with pending handoff error = %v, want conflict", err)
+	}
+	if _, err := f.services.Handoffs.ResolveRecoveryHandoffTask(f.as(f.recovery_controller), handoff.ID, true, "deck transfer complete"); err != nil {
+		t.Fatalf("resolve handoff: %v", err)
+	}
+	if _, err := f.services.RecoveryMissions.CloseRecoveryMission(f.as(f.mission_planner), run.ID); err != nil {
+		t.Fatalf("close after reviews resolved: %v", err)
+	}
+}
+
 func TestHandoffsOnlyReceiverCanResolve(t *testing.T) {
 	f := newServiceFixture(t)
 	ctx := f.as(f.mission_planner)

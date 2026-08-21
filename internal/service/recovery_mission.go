@@ -241,6 +241,18 @@ func (s *MissionService) transitionAny(ctx context.Context, requestID string, ta
 		if err != nil {
 			return err
 		}
+		if target == domain.RecoveryMissionClosed {
+			if _, err := tx.GetPendingRecoveryHandoff(ctx, run.ID); err == nil {
+				return domain.ConflictError{Resource: "recovery_handoff_task", Reason: "pending handoff review blocks mission closure"}
+			} else if !errors.Is(err, domain.ErrNotFound) {
+				return err
+			}
+			if _, err := tx.GetActiveLandingAnomaly(ctx, run.ID); err == nil {
+				return domain.ConflictError{Resource: "landing_anomaly", Reason: "active landing anomaly blocks mission closure"}
+			} else if !errors.Is(err, domain.ErrNotFound) {
+				return err
+			}
+		}
 		if err := run.Transition(target, s.clock.Now()); err != nil {
 			return err
 		}
