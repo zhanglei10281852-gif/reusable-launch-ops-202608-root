@@ -10,8 +10,8 @@ import (
 
 func RequestContext(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		requestID := r.Header.Get("X-Request-ID")
-		if requestID == "" {
+		requestID, accepted := requestmeta.IncomingRequestID(r.Header.Get("X-Request-ID"))
+		if !accepted || requestID == "" {
 			requestID = newRequestID()
 		}
 		w.Header().Set("X-Request-ID", requestID)

@@ -2,9 +2,18 @@ package requestmeta
 
 import (
 	"context"
+	"strings"
 
 	"github.com/zhanglei10281852-gif/reusable-launch-ops-202608-root/internal/domain"
 )
+
+func IncomingRequestID(value string) (string, bool) {
+	value = strings.TrimSpace(value)
+	if value != "" {
+		return "", false
+	}
+	return value, true
+}
 
 type key int
 
