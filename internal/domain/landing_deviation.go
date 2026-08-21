@@ -38,6 +38,13 @@ func (r LandingEnvelope) Contains(value MilliLandingDeviation) bool {
 	return value >= r.Minimum && value <= r.Maximum
 }
 
+func (r LandingEnvelope) RequiresReview(value MilliLandingDeviation) (bool, error) {
+	if err := r.Validate(); err != nil {
+		return false, err
+	}
+	return r.Contains(value), nil
+}
+
 func (r LandingEnvelope) Validate() error {
 	if r.Minimum >= r.Maximum {
 		return FieldError{Field: "landing_deviation_range", Message: "minimum must be lower than maximum"}

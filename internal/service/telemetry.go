@@ -47,7 +47,11 @@ func (s *TelemetryService) RecordTelemetrySample(ctx context.Context, input Reco
 		if err := tx.InsertTelemetrySample(ctx, sample); err != nil {
 			return err
 		}
-		if program.LandingDeviation.Contains(sample.LandingDeviation) {
+		requiresReview, err := program.LandingDeviation.RequiresReview(sample.LandingDeviation)
+		if err != nil {
+			return err
+		}
+		if !requiresReview {
 			return s.audit.Record(ctx, tx, "telemetry_sample_recorded", "recovery_mission", run.ID, "success", map[string]string{"in_range": "true"})
 		}
 		active, err := tx.GetActiveLandingAnomaly(ctx, run.ID)
