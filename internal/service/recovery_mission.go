@@ -98,12 +98,11 @@ func (s *MissionService) PlanRecoveryMission(ctx context.Context, input PlanReco
 			State: domain.RecoveryMissionPlanned, LaunchWindowOpensAt: input.LaunchWindowOpensAt.UTC(), RecoveryDeadlineAt: input.RecoveryDeadlineAt.UTC(), Version: 1, CreatedAt: now, UpdatedAt: now}
 		volume := 0
 		batches := make([]domain.BoosterStage, 0, len(input.BoosterStageIDs))
-		seen := make(map[string]struct{}, len(input.BoosterStageIDs))
+		var selection domain.BoosterSelection
 		for _, batchID := range input.BoosterStageIDs {
-			if _, exists := seen[batchID]; exists {
-				return domain.ConflictError{Resource: "booster_stage", Reason: "duplicate booster stage in mission"}
+			if !selection.Add(batchID) {
+				continue
 			}
-			seen[batchID] = struct{}{}
 			batch, err := tx.GetBoosterStage(ctx, batchID)
 			if err != nil {
 				return err

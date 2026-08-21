@@ -167,6 +167,40 @@ func TestMissionRejectsDifferentIdempotencyPayload(t *testing.T) {
 	}
 }
 
+func TestMissionRejectsDuplicateBoosterSelectionWithoutReservingResources(t *testing.T) {
+	f := newServiceFixture(t)
+	ctx := f.as(f.mission_planner)
+	input := PlanRecoveryMissionInput{LaunchProgramID: f.program.ID, LaunchSiteID: f.origin.ID, RecoverySiteID: f.destination.ID,
+		RecoveryFleetID: f.recovery_fleet.ID, MissionCode: "RUN-DUPLICATE-STAGE", BoosterStageIDs: []string{f.batch.ID, f.batch.ID},
+		LaunchWindowOpensAt: f.clock.Now().Add(time.Hour), RecoveryDeadlineAt: f.clock.Now().Add(2 * time.Hour), IdempotencyKey: "duplicate-stage-key"}
+	if _, err := f.services.RecoveryMissions.PlanRecoveryMission(ctx, input); !errors.Is(err, domain.ErrConflict) {
+		t.Fatalf("duplicate stage error = %v", err)
+	}
+	if err := f.store.Read(ctx, func(reader repository.Reader) error {
+		stage, err := reader.GetBoosterStage(ctx, f.batch.ID)
+		if err != nil {
+			return err
+		}
+		if stage.State != domain.BoosterStageFlightReady || stage.RecoveryMissionID != "" {
+			t.Fatalf("stage after duplicate rejection = %+v", stage)
+		}
+		fleet, err := reader.GetRecoveryFleet(ctx, f.recovery_fleet.ID)
+		if err != nil {
+			return err
+		}
+		if fleet.State != domain.RecoveryFleetStandby || fleet.AssignedMissionID != "" {
+			t.Fatalf("fleet after duplicate rejection = %+v", fleet)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	input.MissionCode, input.IdempotencyKey, input.BoosterStageIDs = "RUN-UNIQUE-STAGE", "unique-stage-key", []string{f.batch.ID}
+	if _, err := f.services.RecoveryMissions.PlanRecoveryMission(ctx, input); err != nil {
+		t.Fatalf("unique selection plan: %v", err)
+	}
+}
+
 func TestMissionLifecycleMovesBoosterStagesAndRecoveryFleet(t *testing.T) {
 	f := newServiceFixture(t)
 	ctx := f.as(f.mission_planner)

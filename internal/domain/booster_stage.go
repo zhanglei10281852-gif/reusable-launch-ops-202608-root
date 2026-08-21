@@ -35,6 +35,19 @@ type BoosterStage struct {
 	Version           int64             `json:"version"`
 }
 
+type BoosterSelection struct{ seen map[string]struct{} }
+
+func (s *BoosterSelection) Add(id string) bool {
+	if s.seen == nil {
+		s.seen = make(map[string]struct{})
+	}
+	if _, exists := s.seen[id]; exists {
+		return false
+	}
+	s.seen[id] = struct{}{}
+	return true
+}
+
 func (b BoosterStage) Validate() error {
 	if strings.TrimSpace(b.LaunchProgramID) == "" || strings.TrimSpace(b.LaunchSiteID) == "" {
 		return FieldError{Field: "booster_stage", Message: "program and launch site are required"}
