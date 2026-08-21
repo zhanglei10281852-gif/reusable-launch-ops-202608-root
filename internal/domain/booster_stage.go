@@ -35,6 +35,12 @@ type BoosterStage struct {
 	Version           int64             `json:"version"`
 }
 
+type BoosterRegistrationBatch struct{ blocked bool }
+
+func (b *BoosterRegistrationBatch) RecordFailure() { b.blocked = true }
+
+func (b BoosterRegistrationBatch) AllowsNextItem() bool { return !b.blocked }
+
 func (b BoosterStage) Validate() error {
 	if strings.TrimSpace(b.LaunchProgramID) == "" || strings.TrimSpace(b.LaunchSiteID) == "" {
 		return FieldError{Field: "booster_stage", Message: "program and launch site are required"}

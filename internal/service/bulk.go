@@ -32,12 +32,19 @@ func (s *CatalogService) BulkRegisterBoosterStages(ctx context.Context, stages [
 		return BulkBoosterStageResult{}, domain.FieldError{Field: "booster_stages", Message: "cannot contain more than 100 items"}
 	}
 	result := BulkBoosterStageResult{Items: make([]BulkBoosterStageItem, 0, len(stages))}
+	var batch domain.BoosterRegistrationBatch
 	for index, input := range stages {
 		if err := ctx.Err(); err != nil {
 			return result, err
 		}
+		if !batch.AllowsNextItem() {
+			result.Failed++
+			result.Items = append(result.Items, BulkBoosterStageItem{Index: index, Error: "previous item failed", Code: "aborted"})
+			continue
+		}
 		created, err := s.RegisterBoosterStage(ctx, input.Clone())
 		if err != nil {
+			batch.RecordFailure()
 			result.Failed++
 			result.Items = append(result.Items, BulkBoosterStageItem{Index: index, Error: err.Error(), Code: classifyBulkError(err)})
 			continue
