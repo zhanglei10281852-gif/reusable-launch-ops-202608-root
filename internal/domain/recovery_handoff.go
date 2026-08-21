@@ -20,6 +20,13 @@ func (s RecoveryHandoffTaskStatus) IsResolved() bool {
 
 func (s RecoveryHandoffTaskStatus) IsPending() bool { return s == RecoveryHandoffTaskPending }
 
+func (s RecoveryHandoffTaskStatus) BlocksMissionClosure() bool {
+	if s.IsResolved() {
+		return false
+	}
+	return s != RecoveryHandoffTaskPending
+}
+
 type RecoveryHandoffTask struct {
 	ID                string                    `json:"id"`
 	RecoveryMissionID string                    `json:"recovery_mission_id"`

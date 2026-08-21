@@ -242,7 +242,7 @@ func (s *MissionService) transitionAny(ctx context.Context, requestID string, ta
 			return err
 		}
 		if target == domain.RecoveryMissionClosed {
-			if _, err := tx.GetPendingRecoveryHandoff(ctx, run.ID); err == nil {
+			if handoff, err := tx.GetPendingRecoveryHandoff(ctx, run.ID); err == nil && handoff.Status.BlocksMissionClosure() {
 				return domain.ConflictError{Resource: "recovery_handoff_task", Reason: "pending handoff review blocks mission closure"}
 			} else if !errors.Is(err, domain.ErrNotFound) {
 				return err
