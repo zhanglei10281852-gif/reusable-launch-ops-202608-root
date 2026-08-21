@@ -1,0 +1,10 @@
+{
+  "launch_program_code": "RLV-COASTAL-01",
+  "launch_site_code": "WENCHANG-LC2",
+  "recovery_site_code": "SOUTH-SEA-RZ4",
+  "recovery_fleet_code": "SEA-GUARDIAN-01",
+  "booster_serial_number": "RLV-BST-1001",
+  "vehicle_family": "tianque-r1",
+  "minimum_landing_deviation": -0.8,
+  "maximum_landing_deviation": 0.8
+}
