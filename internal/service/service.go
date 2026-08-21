@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"time"
@@ -10,6 +11,13 @@ import (
 	"github.com/zhanglei10281852-gif/reusable-launch-ops-202608-root/internal/domain"
 	"github.com/zhanglei10281852-gif/reusable-launch-ops-202608-root/internal/repository"
 )
+
+func transactionContext(ctx context.Context) context.Context {
+	if ctx.Err() != nil {
+		return context.WithoutCancel(ctx)
+	}
+	return ctx
+}
 
 type Services struct {
 	Auth             *AuthService

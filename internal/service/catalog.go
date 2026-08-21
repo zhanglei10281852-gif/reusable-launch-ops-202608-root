@@ -131,19 +131,20 @@ func (s *CatalogService) VerifyBoosterStage(ctx context.Context, boosterStageID 
 		return domain.BoosterStage{}, err
 	}
 	var result domain.BoosterStage
-	err := s.store.WithTx(ctx, func(tx repository.Tx) error {
-		batch, err := tx.GetBoosterStage(ctx, boosterStageID)
+	txCtx := transactionContext(ctx)
+	err := s.store.WithTx(txCtx, func(tx repository.Tx) error {
+		batch, err := tx.GetBoosterStage(txCtx, boosterStageID)
 		if err != nil {
 			return err
 		}
 		if err := batch.Transition(domain.BoosterStageFlightReady, s.clock.Now()); err != nil {
 			return err
 		}
-		if err := tx.UpdateBoosterStage(ctx, batch, batch.Version); err != nil {
+		if err := tx.UpdateBoosterStage(txCtx, batch, batch.Version); err != nil {
 			return err
 		}
 		result = batch
-		return s.audit.Record(ctx, tx, "booster_stage_verified", "booster_stage", batch.ID, "success", nil)
+		return s.audit.Record(txCtx, tx, "booster_stage_verified", "booster_stage", batch.ID, "success", nil)
 	})
 	return result, err
 }

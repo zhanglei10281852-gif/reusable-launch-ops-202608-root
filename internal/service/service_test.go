@@ -338,6 +338,37 @@ func TestContextCancellationReachesTransaction(t *testing.T) {
 	}
 }
 
+func TestCancelledBoosterVerificationDoesNotCommit(t *testing.T) {
+	f := newServiceFixture(t)
+	stage, err := f.services.Catalog.RegisterBoosterStage(f.as(f.mission_planner), domain.BoosterStage{
+		LaunchProgramID: f.program.ID, LaunchSiteID: f.origin.ID, SerialNumber: "BST-CANCEL",
+		VehicleFamily: "tianque-r1", FlightCount: 1, RecoveryMassKg: 80, ExpiresAt: f.clock.Now().Add(time.Hour),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancelled, cancel := context.WithCancel(f.as(f.mission_planner))
+	cancel()
+	if _, err := f.services.Catalog.VerifyBoosterStage(cancelled, stage.ID); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled verification error = %v", err)
+	}
+	if err := f.store.Read(f.ctx, func(reader repository.Reader) error {
+		persisted, err := reader.GetBoosterStage(f.ctx, stage.ID)
+		if err != nil {
+			return err
+		}
+		if persisted.State != domain.BoosterStageHangared {
+			t.Fatalf("cancelled verification persisted state = %s", persisted.State)
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.services.Catalog.VerifyBoosterStage(f.as(f.mission_planner), stage.ID); err != nil {
+		t.Fatalf("normal verification failed: %v", err)
+	}
+}
+
 func TestRecoveryFleetMaintenanceAndRetirementLifecycle(t *testing.T) {
 	f := newServiceFixture(t)
 	ctx := f.as(f.mission_planner)
