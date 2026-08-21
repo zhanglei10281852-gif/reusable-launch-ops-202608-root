@@ -18,6 +18,16 @@ func (s JobStatus) IsTerminal() bool {
 
 func (s JobStatus) CanRetry() bool { return s == JobPending || s == JobFailed }
 
+type ProcessingLedger struct{ counts map[string]int }
+
+func NewProcessingLedger() *ProcessingLedger {
+	return &ProcessingLedger{counts: make(map[string]int)}
+}
+
+func (l *ProcessingLedger) Record(kind string) {
+	l.counts[kind]++
+}
+
 type OutboxJob struct {
 	ID          string
 	Kind        string

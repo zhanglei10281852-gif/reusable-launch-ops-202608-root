@@ -3,6 +3,7 @@ package worker
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"path/filepath"
 	"testing"
@@ -100,5 +101,39 @@ func TestRunOnceHonorsCancellation(t *testing.T) {
 	cancel()
 	if err := worker.Run(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatalf("Run error = %v", err)
+	}
+}
+
+func TestParallelBatchProcessingCompletesEachClaimedJobOnce(t *testing.T) {
+	worker, store, ctx, now := workerFixture(t)
+	if err := store.WithTx(ctx, func(tx repository.Tx) error {
+		for index := 0; index < 20; index++ {
+			job := domain.OutboxJob{ID: fmt.Sprintf("job_parallel_%02d", index), Kind: "recovery_mission_planned",
+				AggregateID: fmt.Sprintf("mission_%02d", index), Payload: []byte(`{"id":"mission"}`),
+				Status: domain.JobPending, MaxAttempts: 3, AvailableAt: now, CreatedAt: now.Add(time.Duration(index) * time.Millisecond), UpdatedAt: now}
+			if err := tx.InsertJob(ctx, job); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.RunOnce(ctx); err != nil {
+		t.Fatalf("parallel batch: %v", err)
+	}
+	var remaining []domain.OutboxJob
+	if err := store.WithTx(ctx, func(tx repository.Tx) error {
+		var err error
+		remaining, err = tx.ClaimJobs(ctx, now.Add(time.Minute), 50)
+		if err != nil {
+			return err
+		}
+		return nil
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if len(remaining) != 0 {
+		t.Fatalf("remaining claimed jobs = %+v", remaining)
 	}
 }
